@@ -511,6 +511,9 @@ const tick=(dt,quiet)=>{
   else{const b=lie==='green'?4.8:5.4;want.set(ball.x-s*b-c*.3,hAt(ball.x,ball.z)+2.25,ball.z-c*b+s*.3);look.set(ball.x+s*9,hAt(ball.x,ball.z)+.2,ball.z+c*9)}
   want.y=max(want.y,hAt(want.x,want.z)+1.3,1.4);
   const k=snap?1:1-Math.exp(-dt*(mode==='fly'?4.5:7));cam.position.lerp(want,k);focus.lerp(look,snap?1:1-Math.exp(-dt*9));snap=false;cam.position.y=max(cam.position.y,hAt(cam.position.x,cam.position.z)+1);cam.lookAt(focus);
+  /* slide the picture up so the panel never hides the ball */
+  if(mode==='aim'||!st){let w=baseLift();if(mode==='aim'){cam.updateMatrixWorld();tmp.set(ball.x,ball.y,ball.z).project(cam);w=clamp((.5-tmp.y*.5)*vh+lift-$(ci===6?'dock':'bend').getBoundingClientRect().top+32,w,vh*.45)}
+    if(abs(w-lift)>.5){lift=mix(lift,w,min(1,dt*10));cam.setViewOffset(vw,vh,0,lift,vw,vh)}}
   sky.position.copy(cam.position);const lx=mode==='walk'?me.x:ball.x+s*30,lz=mode==='walk'?me.z:ball.z+c*30;sunL.target.position.set(lx,0,lz);sunL.position.set(lx+85,120,lz+55);
   R.shadowMap.needsUpdate=frames%2===0;R.render(S,cam);hud();ui();
 };
@@ -527,7 +530,9 @@ const hud=()=>{
   dot(g.px,g.pz,8,'#cf1f2e');dot(ball.x,ball.z,6,'#fff');
   mg.save();mg.translate(X(me.x),Z(me.z));mg.rotate(-(mode==='walk'?me.yaw:aim));mg.beginPath();mg.moveTo(0,15);mg.lineTo(9,-9);mg.lineTo(-9,-9);mg.closePath();mg.fillStyle='#ffd33d';mg.fill();mg.strokeStyle='#12251d';mg.lineWidth=2;mg.stroke();mg.restore();
 };
-const size=()=>{vw=$('game').clientWidth||1;vh=$('game').clientHeight||1;R.setSize(vw,vh,false);cam.aspect=vw/vh;cam.fov=vw<vh?66:52;cam.setViewOffset(vw,vh,0,max(min(70,vh*.09),292-vh*.33,vw<601?105:0),vw,vh)};
+const baseLift=()=>max(min(70,vh*.09),292-vh*.33,vw<601?105:0);
+let lift=0;
+const size=()=>{vw=$('game').clientWidth||1;vh=$('game').clientHeight||1;R.setSize(vw,vh,false);cam.aspect=vw/vh;cam.fov=vw<vh?66:52;lift=baseLift();cam.setViewOffset(vw,vh,0,lift,vw,vh)};
 const ro=new ResizeObserver(size);ro.observe($('game'));size();
 
 /* ---------- controls ---------- */
@@ -556,7 +561,7 @@ if(sv&&Array.isArray(sv.card)&&HOLES[sv.hole]){card=sv.card;xp=max(0,+sv.xp||0);
   if(done&&sv.hole===8){card=[];teeUp(0)}else if(done)teeUp(sv.hole+1);else{teeUp(sv.hole);if(sv.strokes&&hAt(sv.x,sv.z)>0){strokes=sv.strokes;ball={x:sv.x,y:hAt(sv.x,sv.z),z:sv.z};lineUp();stance();save()}}}
 else teeUp(0);
 window.claude?.hot?.snapshot?.(state);
-window.golf={tick,state,get:()=>({mode,ball,me,aim,dist,lie,nd,zc,zw,strokes,hole,ci,kit,xp,level:level().l,reach:reach(ci)}),gain,sim,slope,hAt,fore:()=>fore,bend:setBend,line:(a,d)=>{aim=a;dist=clamp(d,least(ci),reach(ci));stance();dirty=true},set:n=>{nd=n},teeUp,trees};
+window.golf={tick,state,get:()=>({mode,ball,me,aim,dist,lie,nd,zc,zw,strokes,hole,ci,kit,xp,level:level().l,reach:reach(ci)}),gain,ballY:()=>{tmp.set(ball.x,ball.y,ball.z).project(cam);return(.5-tmp.y*.5)*vh},sim,slope,hAt,fore:()=>fore,bend:setBend,line:(a,d)=>{aim=a;dist=clamp(d,least(ci),reach(ci));stance();dirty=true},set:n=>{nd=n},teeUp,trees};
 view.focus();/* if the game runs slowly, draw fewer pixels */
 const loop=t=>{frames++;if(t-since>1000){if(t-since<1500&&frames<50&&sharp>.9){sharp=max(.9,sharp-.2);R.setPixelRatio(sharp);size()}since=t;frames=0}
   tick(min(.05,(t-(last||t))/1000));last=t;requestAnimationFrame(loop)};requestAnimationFrame(loop);
